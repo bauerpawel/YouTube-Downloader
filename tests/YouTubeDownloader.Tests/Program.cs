@@ -48,6 +48,11 @@ internal static class Program
                     return 0;
             }
         }
+        if (args.Length >= 1 && args[0] == "--winget-paths")
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new[] { AppPaths.IsWinget.ToString(), AppPaths.DownloadsDirectory }));
+            return 0;
+        }
         if (args.Length >= 1 && args[0] == "--data-directory")
         {
             Console.WriteLine(AppPaths.DataDirectory);

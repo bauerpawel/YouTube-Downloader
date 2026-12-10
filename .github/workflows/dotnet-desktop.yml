@@ -693,3 +693,95 @@ jobs:
     - name: Warn that the snap was not published
       if: env.HAS_SNAP_CREDENTIALS != 'true'
       run: echo "::warning::SNAPCRAFT_STORE_CREDENTIALS is not set - the snap was built and tested but not published"
+
+  # winget package bauerpawel.YouTubeDownloader (microsoft/winget-pkgs).
+  # After publish, writes this release's manifests from winget/templates and
+  # opens a pull request in microsoft/winget-pkgs with wingetcreate; winget's
+  # moderators merge it (usually within a few days). The first version was
+  # submitted by hand: until winget-pkgs has the package, this job only writes
+  # the manifests (which checks the templates and the release assets) and
+  # reports that. Like the snap job, runs after all six publish legs and never
+  # holds back the GitHub Release.
+  winget:
+    needs: publish
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'  # not on forked PRs
+    timeout-minutes: 20
+    runs-on: windows-latest
+
+    permissions:
+      contents: read
+
+    # Only whether the secret exists; the secret itself reaches the submit step
+    # alone. WINGET_TOKEN: a classic personal access token with the public_repo
+    # scope (wingetcreate does not support fine-grained tokens) of the account
+    # whose winget-pkgs fork the pull request comes from.
+    env:
+      HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Get release tag
+      id: tag
+      run: |
+        $version = (Select-String -Path YouTubeDownloader.csproj -Pattern '<Version>(.*)</Version>').Matches[0].Groups[1].Value
+        echo "tag=v$version-${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+    - name: Write the winget manifests
+      id: manifests
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        $dir = ./winget/New-WingetManifests.ps1 -Tag '${{ steps.tag.outputs.tag }}' -OutputDirectory "$env:RUNNER_TEMP/winget"
+        echo "dir=$dir" >> $env:GITHUB_OUTPUT
+        Get-ChildItem -LiteralPath $dir | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
+
+    # 404 until the first, hand-submitted version is merged. Any other answer
+    # (rate limit, outage) fails the job rather than skipping silently.
+    - name: Check that winget-pkgs has the package
+      id: existing
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        $response = Invoke-WebRequest -SkipHttpErrorCheck `
+          -Uri https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/b/bauerpawel/YouTubeDownloader `
+          -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN"; 'User-Agent' = 'YouTubeDownloader-ci' }
+        switch ($response.StatusCode) {
+          200 { echo "exists=true" >> $env:GITHUB_OUTPUT }
+          404 {
+            echo "exists=false" >> $env:GITHUB_OUTPUT
+            echo "::notice::bauerpawel.YouTubeDownloader is not in winget-pkgs yet - submit the first version by hand (see CLAUDE.md, winget)"
+          }
+          default { throw "GitHub API answered $($response.StatusCode) for winget-pkgs" }
+        }
+
+    - name: Download wingetcreate
+      if: steps.existing.outputs.exists == 'true' && env.HAS_WINGET_TOKEN == 'true'
+      run: |
+        $url = 'https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe'
+        $expected = '63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413'
+        $exe = "$env:RUNNER_TEMP/wingetcreate.exe"
+        Invoke-WebRequest -Uri $url -OutFile $exe
+        $actual = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+        if ($actual -ne $expected) { throw "wingetcreate.exe SHA-256 is $actual, expected $expected" }
+
+    # wingetcreate forks winget-pkgs into the token's account when needed, pushes
+    # a branch and opens the pull request. The token goes through the variable
+    # wingetcreate reads, not --token, which may end up in its log.
+    - name: Submit to winget-pkgs
+      if: steps.existing.outputs.exists == 'true' && env.HAS_WINGET_TOKEN == 'true'
+      env:
+        WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      run: |
+        $dir = '${{ steps.manifests.outputs.dir }}'
+        $version = Split-Path -Leaf $dir
+        & "$env:RUNNER_TEMP/wingetcreate.exe" submit --no-open `
+          --prtitle "New version: bauerpawel.YouTubeDownloader version $version" $dir
+        if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit failed with exit code $LASTEXITCODE" }
+
+    - name: Warn that the winget package was not submitted
+      if: steps.existing.outputs.exists == 'true' && env.HAS_WINGET_TOKEN != 'true'
+      run: echo "::warning::WINGET_TOKEN is not set - the winget manifests were written but not submitted"

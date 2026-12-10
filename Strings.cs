@@ -124,6 +124,7 @@ internal sealed class Strings
     public required Func<bool, string, string> MessageDownloaded { get; init; }
     public required Func<int, int, string> MessageDownloadedCount { get; init; }
     public required string AppUpdateSnap { get; init; }
+    public required string AppUpdateWinget { get; init; }
     public required string AppUpdateLocalBuild { get; init; }
     public required Func<string, string> ErrorAppUpdateCheck { get; init; }
     public required Func<int, string> AppUpToDate { get; init; }
@@ -244,6 +245,7 @@ internal sealed class Strings
         MessageDownloaded = (many, location) => (many ? "Wszystkie pliki pobrane" : "Plik pobrany") + ". Lokalizacja: " + location,
         MessageDownloadedCount = (downloaded, total) => $"Pobrano {downloaded} z {total} plików.",
         AppUpdateSnap = "Aktualizacje tej wersji dostarcza Snap Store.",
+        AppUpdateWinget = "Aktualizacje tej wersji dostarcza winget. Aby zaktualizować, uruchom:\nwinget upgrade " + AppPaths.WingetPackageId,
         AppUpdateLocalBuild = "Wersja zbudowana lokalnie - aktualizacje aplikacji są wyłączone.",
         ErrorAppUpdateCheck = error => "Nie udało się sprawdzić aktualizacji: " + error,
         AppUpToDate = build => $"Masz najnowszą wersję aplikacji (build {build}).",
@@ -367,6 +369,7 @@ internal sealed class Strings
         MessageDownloaded = (many, location) => (many ? "All files downloaded" : "File downloaded") + ". Location: " + location,
         MessageDownloadedCount = (downloaded, total) => $"Downloaded {downloaded} of {total} files.",
         AppUpdateSnap = "This version is updated through the Snap Store.",
+        AppUpdateWinget = "This version is updated through winget. To update, run:\nwinget upgrade " + AppPaths.WingetPackageId,
         AppUpdateLocalBuild = "Locally built version - app updates are disabled.",
         ErrorAppUpdateCheck = error => "Could not check for updates: " + error,
         AppUpToDate = build => $"You have the latest version of the app (build {build}).",

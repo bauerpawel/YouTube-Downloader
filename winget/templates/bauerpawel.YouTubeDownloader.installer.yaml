@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: bauerpawel.YouTubeDownloader
+PackageVersion: {{PackageVersion}}
+InstallerType: portable
+Commands:
+- youtube-downloader
+ReleaseDate: {{ReleaseDate}}
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/bauerpawel/YouTube-Downloader/releases/download/{{ReleaseTag}}/YouTubeDownloader-win-x64.exe
+  InstallerSha256: {{InstallerSha256_x64}}
+- Architecture: arm64
+  InstallerUrl: https://github.com/bauerpawel/YouTube-Downloader/releases/download/{{ReleaseTag}}/YouTubeDownloader-win-arm64.exe
+  InstallerSha256: {{InstallerSha256_arm64}}
+ManifestType: installer
+ManifestVersion: 1.28.0
