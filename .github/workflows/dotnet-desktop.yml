@@ -91,7 +91,7 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y ffmpeg
-        python -m pip install yt-dlp==2026.10.26
+        python -m pip install yt-dlp==2026.12.06
     - name: Build format argument helper
       run: dotnet build tests/YouTubeDownloader.Tests/YouTubeDownloader.Tests.csproj -c Release
     - name: Test format selection and conversion with local media
