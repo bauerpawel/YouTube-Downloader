@@ -21,3 +21,6 @@ snap-bin/
 
 # Superpowers specs/plans - local only, never pushed
 docs/superpowers/
+
+# winget manifests written by winget/New-WingetManifests.ps1
+winget/out/

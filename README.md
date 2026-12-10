@@ -4,7 +4,7 @@
 
 <img src="logo.svg" alt="YouTube Downloader Logo" width="480"/>
 
-![Version](https://img.shields.io/badge/Version-2.0.091026-brightgreen)
+![Version](https://img.shields.io/badge/Version-2.0.101226-brightgreen)
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)
 ![C#](https://img.shields.io/badge/C%23-13-239120?logo=csharp)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6?logo=windows)
@@ -25,6 +25,10 @@
 ### 📝 Opis
 
 YouTube Downloader to aplikacja desktopowa na Windows, Linux i macOS (x64/ARM64), zbudowana w .NET 10 i Avalonia UI, która umożliwia pobieranie filmów i plików audio z YouTube. Aplikacja automatycznie zarządza swoimi zależnościami (yt-dlp, FFmpeg, Deno) i oferuje przyjazny interfejs w języku polskim i angielskim do wyboru jakości i formatu pobierania.
+
+### 🆕 Co nowego w wersji 2.0.101226
+
+- 🪟 **winget** - na Windowsie aplikację zainstalujesz poleceniem `winget install bauerpawel.YouTubeDownloader` (x64 i ARM64) i zaktualizujesz poleceniem `winget upgrade bauerpawel.YouTubeDownloader`. Uruchamia się ją poleceniem `youtube-downloader` (Win+R albo terminal). Pobrane pliki trafiają do folderu Pobrane, do „YouTube Downloader”, a automatyczna aktualizacja w samej aplikacji jest w tej wersji wyłączona. Pakiet pojawi się w wingecie, gdy zaakceptują go moderatorzy repozytorium winget
 
 ### 🆕 Co nowego w wersji 2.0.091026
 
@@ -167,6 +171,14 @@ bin/Release/net10.0/win-x64/publish/
 ```
 (dla pozostałych RID-ów analogicznie, np. `bin/Release/net10.0/win-arm64/publish/`, `bin/Release/net10.0/linux-x64/publish/`, `bin/Release/net10.0/osx-arm64/publish/` itd.)
 
+### 🪟 Instalacja przez winget (Windows)
+
+```powershell
+winget install bauerpawel.YouTubeDownloader
+```
+
+Uruchom aplikację poleceniem `youtube-downloader` w oknie Uruchamianie (Win+R) albo w nowym oknie terminala - winget nie tworzy dla niej skrótu w menu Start. Wersję z wingeta aktualizuje `winget upgrade bauerpawel.YouTubeDownloader` (automatyczna aktualizacja w samej aplikacji jest w niej wyłączona). Pobrane pliki trafiają do folderu Pobrane, do podfolderu `YouTube Downloader`. `winget uninstall bauerpawel.YouTubeDownloader` usuwa aplikację; pobrane narzędzia i ustawienia zostają w `%LOCALAPPDATA%\YouTubeDownloader`.
+
 ### 🐧 Instalacja przez Snap (Linux)
 
 [![yt-downloader-bp](https://snapcraft.io/yt-downloader-bp/badge.svg)](https://snapcraft.io/yt-downloader-bp)
@@ -285,6 +297,10 @@ Zgłoszenia błędów i pull requesty są mile widziane na GitHub.
 ### 📝 Description
 
 YouTube Downloader is a Windows, Linux, and macOS desktop application built with .NET 10 and Avalonia UI that enables downloading videos and audio from YouTube. The application automatically manages its dependencies (yt-dlp, FFmpeg, Deno) and provides a user-friendly Polish and English interface for selecting download quality and format.
+
+### 🆕 What's New in 2.0.101226
+
+- 🪟 **winget** - on Windows, install the app with `winget install bauerpawel.YouTubeDownloader` (x64 and ARM64) and update it with `winget upgrade bauerpawel.YouTubeDownloader`. Start it with the command `youtube-downloader` (Win+R or a terminal). Downloads go to your Downloads folder, in "YouTube Downloader", and the in-app self-update is off in this version. The package appears in winget once the winget repository's moderators accept it
 
 ### 🆕 What's New in 2.0.091026
 
@@ -426,6 +442,14 @@ The executable will be created in:
 bin/Release/net10.0/win-x64/publish/
 ```
 (for the other RIDs, respectively, e.g. `bin/Release/net10.0/win-arm64/publish/`, `bin/Release/net10.0/linux-x64/publish/`, `bin/Release/net10.0/osx-arm64/publish/`, etc.)
+
+### 🪟 Install via winget (Windows)
+
+```powershell
+winget install bauerpawel.YouTubeDownloader
+```
+
+Start the app with the command `youtube-downloader` in the Run dialog (Win+R) or a new terminal window - winget creates no Start menu shortcut for it. The winget version is updated by `winget upgrade bauerpawel.YouTubeDownloader` (the in-app self-update is off there). Downloads go to your Downloads folder, into a `YouTube Downloader` subfolder. `winget uninstall bauerpawel.YouTubeDownloader` removes the app; the downloaded tools and settings stay in `%LOCALAPPDATA%\YouTubeDownloader`.
 
 ### 🐧 Install via Snap (Linux)
 

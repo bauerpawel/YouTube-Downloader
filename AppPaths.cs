@@ -1,5 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Microsoft.Win32;
 
 namespace YouTubeDownloader;
 
@@ -34,16 +39,133 @@ internal static class AppPaths
         AppContext.BaseDirectory,
         Environment.GetEnvironmentVariable("SNAP_REAL_HOME"),
         Environment.GetEnvironmentVariable("SNAP_USER_COMMON"),
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        IsWinget,
+        IsWinget && OperatingSystem.IsWindows() ? GetWindowsDownloadsFolder() : null));
 
     public static string AppDirectory { get; } = AppContext.BaseDirectory;
 
     public static string DataDirectory => dataDirectory.Value;
 
     // Next to the app, except in a snap and an AppImage (both run from a read-only
-    // mount) and in a macOS .app bundle (it must stay unmodified and self-update
-    // replaces it whole).
+    // mount), in a macOS .app bundle (it must stay unmodified and self-update
+    // replaces it whole) and in a winget install (its folder is hidden and
+    // `winget uninstall --purge` deletes it).
     public static string DownloadsDirectory => downloadsDirectory.Value;
+
+    // The package identifier in microsoft/winget-pkgs (winget/ in this repo).
+    public const string WingetPackageId = "bauerpawel.YouTubeDownloader";
+
+    private static readonly Lazy<bool> isWinget = new(() =>
+        OperatingSystem.IsWindows()
+        && IsWingetInstall(ReadWingetInstallLocations(), GetAppDirectoryCandidates()));
+
+    // Installed by winget as a portable package: winget copied the exe into a
+    // folder of its own (%LOCALAPPDATA%\Microsoft\WinGet\Packages\<id>_<source>
+    // by default, anywhere with --location) and records it under the Uninstall
+    // registry key. The app must not replace that exe - winget's uninstall
+    // refuses a file whose SHA-256 differs from the installed one - so
+    // self-update is off and `winget upgrade` updates it, as the Snap Store does
+    // for the snap.
+    public static bool IsWinget => isWinget.Value;
+
+    public static bool IsWingetInstall(IEnumerable<string> installLocations, IEnumerable<string> appDirectories)
+    {
+        var directories = appDirectories.Where(d => !string.IsNullOrEmpty(d)).ToList();
+        return installLocations.Any(location => !string.IsNullOrEmpty(location)
+            && directories.Any(directory => IsSameDirectory(location, directory)));
+    }
+
+    // The folder the exe really lives in. Started through winget's command alias
+    // (%LOCALAPPDATA%\Microsoft\WinGet\Links\<alias>.exe) the process path may be
+    // that symlink, so it is resolved as well.
+    private static IEnumerable<string> GetAppDirectoryCandidates()
+    {
+        yield return AppContext.BaseDirectory;
+
+        string? processPath = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(processPath))
+            yield break;
+
+        string? target = null;
+        try
+        {
+            target = File.ResolveLinkTarget(processPath, returnFinalTarget: true)?.FullName;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        foreach (string? path in new[] { processPath, target })
+        {
+            string? directory = string.IsNullOrEmpty(path) ? null : Path.GetDirectoryName(path);
+            if (directory != null)
+                yield return directory;
+        }
+    }
+
+    // winget's portable entry (PortableARPEntry in microsoft/winget-cli): key
+    // <PackageIdentifier>_<SourceIdentifier> under Uninstall, in HKCU (user scope,
+    // 64-bit view) or HKLM (machine scope, 64- or 32-bit view by architecture),
+    // with the package folder in InstallLocation.
+    [SupportedOSPlatform("windows")]
+    private static List<string> ReadWingetInstallLocations()
+    {
+        const string uninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+        var locations = new List<string>();
+        var roots = new[]
+        {
+            (RegistryHive.CurrentUser, RegistryView.Registry64),
+            (RegistryHive.LocalMachine, RegistryView.Registry64),
+            (RegistryHive.LocalMachine, RegistryView.Registry32),
+        };
+
+        foreach (var (hive, view) in roots)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var uninstall = baseKey.OpenSubKey(uninstallKey);
+                if (uninstall == null)
+                    continue;
+
+                foreach (string name in uninstall.GetSubKeyNames())
+                {
+                    if (!name.StartsWith(WingetPackageId + "_", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    using var entry = uninstall.OpenSubKey(name);
+                    if (entry?.GetValue("InstallLocation") is string location)
+                        locations.Add(location);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+            }
+        }
+
+        return locations;
+    }
+
+    // The user's Downloads folder, also when moved to another drive (Explorer ->
+    // Properties -> Location). Falls back to %USERPROFILE%\Downloads.
+    [SupportedOSPlatform("windows")]
+    internal static string? GetWindowsDownloadsFolder()
+    {
+        var downloads = new Guid("374DE290-123F-4565-9164-39C4925E467B"); // FOLDERID_Downloads
+        int result = SHGetKnownFolderPath(downloads, 0, IntPtr.Zero, out IntPtr path);
+        try
+        {
+            return result == 0 ? Marshal.PtrToStringUni(path) : null;
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(path);
+        }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SHGetKnownFolderPath(in Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);
 
     // macOS installed from the .dmg: the exe runs from <name>.app/Contents/MacOS.
     // null for the plain macOS folder (the .zip) and on every other OS.
@@ -131,14 +253,19 @@ internal static class AppPaths
     // ~/snap/<name>/<revision>; snapd passes the real one in SNAP_REAL_HOME.
     // Without it (old snapd) $SNAP_USER_COMMON, never the versioned $HOME: snapd
     // copies that on every refresh, videos included. An AppImage runs in the real
-    // home. A macOS .app bundle uses ~/Downloads plus the same folder.
+    // home. A macOS .app bundle uses ~/Downloads plus the same folder, a winget
+    // install the Windows Downloads folder (knownDownloads) plus the same folder.
     public const string UserDownloadsFolderName = "YouTube Downloader";
 
     public static string ResolveDownloadsDirectory(bool isSnap, bool isAppBundle, bool isAppImage, string appDirectory,
-        string? snapRealHome, string? snapUserCommon, string userProfile)
+        string? snapRealHome, string? snapUserCommon, string userProfile,
+        bool isWinget = false, string? knownDownloads = null)
     {
-        if (isAppBundle)
-            return Path.Combine(userProfile, "Downloads", UserDownloadsFolderName);
+        if (isAppBundle || isWinget)
+        {
+            string downloads = string.IsNullOrEmpty(knownDownloads) ? Path.Combine(userProfile, "Downloads") : knownDownloads;
+            return Path.Combine(downloads, UserDownloadsFolderName);
+        }
 
         if (!isSnap && !isAppImage)
             return Path.Combine(appDirectory, "downloads");

@@ -907,6 +907,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (AppPaths.IsWinget)
+        {
+            if (!silent)
+                await MessageDialog.ShowAsync(this, Ui.AppUpdateWinget, title);
+            return;
+        }
+
         int? localBuild = AppUpdater.GetLocalBuildNumber();
         if (localBuild == null)
         {
